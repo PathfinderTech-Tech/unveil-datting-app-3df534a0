@@ -43,21 +43,10 @@ function CheckoutReturn() {
   const [showOverlay, setShowOverlay] = useState(false);
   const [overlayDone, setOverlayDone] = useState(false);
 
-  // Recover returnTo from localStorage if Stripe dropped the search param.
-  let effectiveReturnTo: string | undefined = returnTo;
-  if (!effectiveReturnTo) {
-    try {
-      const saved = localStorage.getItem("unveil:checkoutReturn");
-      if (saved && saved.startsWith("/")) effectiveReturnTo = saved;
-    } catch { /* ignore */ }
-  }
+  // After a successful payment the user is always sent to the membership
+  // management page, where entitlements synced by the Stripe webhook show up.
+  const dest = "/manage-subscription";
 
-  // Fallback: messages for pass purchases, membership otherwise.
-  const fallback =
-    product === "message_pass" || product === "message_pass_2w"
-      ? "/messages"
-      : "/premium";
-  const dest = effectiveReturnTo ?? fallback;
 
   // Show premium success overlay on valid purchases.
   useEffect(() => {
