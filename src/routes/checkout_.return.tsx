@@ -7,7 +7,7 @@ import PremiumSuccessOverlay from "@/components/PremiumSuccessOverlay";
 
 type ProductKey = "premium" | "premium_quarterly" | "premium_annual" | "message_pass" | "message_pass_2w";
 
-export const Route = createFileRoute("/checkout/return")({
+export const Route = createFileRoute("/checkout_/return")({
   head: () => ({ meta: [{ title: "Payment Complete — UNVEIL" }] }),
   validateSearch: (s: Record<string, unknown>): { session_id?: string; product?: ProductKey; returnTo?: string } => ({
     session_id: typeof s.session_id === "string" ? s.session_id : undefined,
