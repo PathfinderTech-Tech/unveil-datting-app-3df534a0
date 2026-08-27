@@ -98,9 +98,10 @@ export default function PremiumSuccessOverlay({
   return (
     <div
       className={`fixed inset-0 z-[100] flex items-center justify-center transition-opacity duration-700 ${
-        visible && !completing ? "opacity-100" : "opacity-0"
+        visible && !completing ? "opacity-100" : "opacity-0 pointer-events-none"
       }`}
       style={{ background: "radial-gradient(circle at 50% 50%, #09070d 0%, #000 100%)" }}
+      aria-hidden={completing}
     >
       <ConfettiBurst />
 

@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { UnveilNav } from "@/components/UnveilNav";
@@ -50,13 +50,20 @@ function resolveDestination(product?: ProductKey, returnTo?: string): string {
   return "/manage-subscription";
 }
 
+function goTo(dest: string) {
+  try {
+    window.location.replace(dest);
+  } catch {
+    window.location.href = dest;
+  }
+}
+
 function CheckoutReturn() {
   const { session_id, product, returnTo } = Route.useSearch() as {
     session_id?: string;
     product?: ProductKey;
     returnTo?: string;
   };
-  const navigate = useNavigate();
   const [dest, setDest] = useState("/manage-subscription");
   const [showOverlay, setShowOverlay] = useState(false);
   const [overlayDone, setOverlayDone] = useState(false);
@@ -64,13 +71,13 @@ function CheckoutReturn() {
   // session_id = Stripe completed checkout; product alone is not proof of payment.
   const shouldRedirect = Boolean(session_id);
   const shouldCelebrate = Boolean(session_id && product);
+  // Pass overlay first; thank-you + Continue only after celebration finishes.
+  const showThankYou = !shouldCelebrate || overlayDone;
 
-  // Resolve destination client-side only — localStorage is unavailable during SSR.
   useEffect(() => {
     setDest(resolveDestination(product, returnTo));
   }, [product, returnTo]);
 
-  // Show premium success overlay only when payment session and product are both present.
   useEffect(() => {
     if (!shouldCelebrate || !product) return;
     setShowOverlay(true);
@@ -82,20 +89,12 @@ function CheckoutReturn() {
     try { localStorage.removeItem("unveil:checkoutReturn"); } catch { /* ignore */ }
   }, [shouldRedirect]);
 
-  // Hard fallback: redirect after 2.2s whenever Stripe returned a session id.
+  // No celebration overlay — auto-redirect after brief confirmation.
   useEffect(() => {
-    if (!shouldRedirect) return;
-    const hard = setTimeout(() => {
-      try { window.location.replace(dest); } catch { window.location.href = dest; }
-    }, 2200);
+    if (!shouldRedirect || shouldCelebrate) return;
+    const hard = setTimeout(() => goTo(dest), 2200);
     return () => clearTimeout(hard);
-  }, [shouldRedirect, dest]);
-
-  // Faster path when the celebration overlay completes.
-  useEffect(() => {
-    if (!overlayDone || !shouldCelebrate) return;
-    try { window.location.replace(dest); } catch { window.location.href = dest; }
-  }, [overlayDone, dest, shouldCelebrate, navigate]);
+  }, [shouldRedirect, shouldCelebrate, dest]);
 
   const message = session_id
     ? (product ? SUCCESS_BANNER[product] : "Your purchase is confirmed.")
@@ -110,23 +109,28 @@ function CheckoutReturn() {
           onComplete={() => setOverlayDone(true)}
         />
       )}
-      <UnveilNav />
-      <section className="mx-auto max-w-2xl px-5 py-20 text-center">
-        <div className="mx-auto inline-flex h-16 w-16 items-center justify-center rounded-full bg-gradient-hero text-primary-foreground shadow-glow">
-          <Check className="h-7 w-7" />
-        </div>
-        <h1 className="mt-6 font-display text-4xl font-light">Thank you for your payment</h1>
-        <p className="mx-auto mt-3 max-w-md text-base text-foreground/85">{message}</p>
-        {shouldRedirect && (
-          <p className="mt-6 text-xs text-muted-foreground">{destinationLabel(dest)}</p>
-        )}
-        <button
-          onClick={() => window.location.replace(dest)}
-          className="mt-6 inline-flex items-center justify-center rounded-full bg-gradient-hero px-5 py-2.5 text-sm font-medium text-primary-foreground shadow-glow"
-        >
-          Continue now
-        </button>
-      </section>
+      {showThankYou && (
+        <>
+          <UnveilNav />
+          <section className="mx-auto max-w-2xl px-5 py-20 text-center">
+            <div className="mx-auto inline-flex h-16 w-16 items-center justify-center rounded-full bg-gradient-hero text-primary-foreground shadow-glow">
+              <Check className="h-7 w-7" />
+            </div>
+            <h1 className="mt-6 font-display text-4xl font-light">Thank you for your payment</h1>
+            <p className="mx-auto mt-3 max-w-md text-base text-foreground/85">{message}</p>
+            {shouldRedirect && (
+              <p className="mt-6 text-xs text-muted-foreground">{destinationLabel(dest)}</p>
+            )}
+            <button
+              type="button"
+              onClick={() => goTo(dest)}
+              className="mt-6 inline-flex items-center justify-center rounded-full bg-gradient-hero px-5 py-2.5 text-sm font-medium text-primary-foreground shadow-glow"
+            >
+              Continue now
+            </button>
+          </section>
+        </>
+      )}
     </div>
   );
 }
