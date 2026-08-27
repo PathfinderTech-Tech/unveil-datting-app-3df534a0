@@ -7,7 +7,7 @@ import PremiumSuccessOverlay from "@/components/PremiumSuccessOverlay";
 
 type ProductKey = "premium" | "premium_quarterly" | "premium_annual" | "message_pass" | "message_pass_2w";
 
-export const Route = createFileRoute("/checkout/return")({
+export const Route = createFileRoute("/checkout_/return")({
   head: () => ({ meta: [{ title: "Payment Complete — UNVEIL" }] }),
   validateSearch: (s: Record<string, unknown>): { session_id?: string; product?: ProductKey; returnTo?: string } => ({
     session_id: typeof s.session_id === "string" ? s.session_id : undefined,
@@ -38,26 +38,15 @@ function destinationLabel(dest: string): string {
 }
 
 function CheckoutReturn() {
-  const { session_id, product, returnTo } = Route.useSearch() as { session_id?: string; product?: ProductKey; returnTo?: string };
+  const { session_id, product } = Route.useSearch() as { session_id?: string; product?: ProductKey; returnTo?: string };
   const navigate = useNavigate();
   const [showOverlay, setShowOverlay] = useState(false);
   const [overlayDone, setOverlayDone] = useState(false);
 
-  // Recover returnTo from localStorage if Stripe dropped the search param.
-  let effectiveReturnTo: string | undefined = returnTo;
-  if (!effectiveReturnTo) {
-    try {
-      const saved = localStorage.getItem("unveil:checkoutReturn");
-      if (saved && saved.startsWith("/")) effectiveReturnTo = saved;
-    } catch { /* ignore */ }
-  }
+  // After a successful payment the user is always sent to the membership
+  // management page, where entitlements synced by the Stripe webhook show up.
+  const dest = "/manage-subscription";
 
-  // Fallback: messages for pass purchases, membership otherwise.
-  const fallback =
-    product === "message_pass" || product === "message_pass_2w"
-      ? "/messages"
-      : "/premium";
-  const dest = effectiveReturnTo ?? fallback;
 
   // Show premium success overlay on valid purchases.
   useEffect(() => {
