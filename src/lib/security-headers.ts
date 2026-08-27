@@ -12,12 +12,19 @@ const BASE_SECURITY_HEADERS: Record<string, string> = {
   "X-Content-Type-Options": "nosniff",
   "X-Frame-Options": "DENY",
   "Referrer-Policy": "strict-origin-when-cross-origin",
-  "Permissions-Policy":
-    "camera=(self), microphone=(self), geolocation=(self), payment=(self), interest-cohort=()",
+  "Permissions-Policy": "camera=(self), microphone=(self), geolocation=(self), payment=(self), interest-cohort=()",
   "Cross-Origin-Opener-Policy": "same-origin-allow-popups",
 };
 
-function buildContentSecurityPolicy(isHttps: boolean): string {
+function isLovablePreviewHost(hostname: string): boolean {
+  return (
+    hostname.endsWith(".lovableproject.com") || hostname.endsWith(".lovable.app") || hostname.endsWith(".lovable.dev")
+  );
+}
+
+function buildContentSecurityPolicy(isHttps: boolean, hostname = ""): string {
+  const lovableScript = isLovablePreviewHost(hostname) ? " https://cdn.gpteng.co" : "";
+
   const directives = [
     "default-src 'self'",
     "base-uri 'self'",
@@ -25,7 +32,7 @@ function buildContentSecurityPolicy(isHttps: boolean): string {
     "frame-ancestors 'none'",
     "form-action 'self'",
     // Vite SSR + Stripe.js need inline/eval-adjacent patterns in practice
-    "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://js.stripe.com https://*.stripe.com",
+    `script-src 'self' 'unsafe-inline' 'unsafe-eval' https://js.stripe.com https://*.stripe.com${lovableScript}`,
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://api.fontshare.com",
     "font-src 'self' data: https://fonts.gstatic.com https://api.fontshare.com https://cdn.fontshare.com",
     "img-src 'self' data: blob: https: http:",
@@ -47,8 +54,11 @@ export function applySecurityHeaders(request: Request, response: Response): Resp
   const headers = new Headers(response.headers);
 
   let isHttps = false;
+  let hostname = "";
   try {
-    isHttps = new URL(request.url).protocol === "https:";
+    const url = new URL(request.url);
+    isHttps = url.protocol === "https:";
+    hostname = url.hostname;
   } catch {
     /* ignore invalid URL */
   }
@@ -58,7 +68,7 @@ export function applySecurityHeaders(request: Request, response: Response): Resp
   }
 
   if (!headers.has("Content-Security-Policy")) {
-    headers.set("Content-Security-Policy", buildContentSecurityPolicy(isHttps));
+    headers.set("Content-Security-Policy", buildContentSecurityPolicy(isHttps, hostname));
   }
 
   // HSTS only on HTTPS (avoid poisoning local http://localhost:8080)
