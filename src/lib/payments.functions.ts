@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { type StripeEnv, createStripeClient, getStripeErrorMessage } from "@/lib/stripe.server";
 
-type CheckoutSessionResult = { clientSecret: string } | { error: string };
+type CheckoutSessionResult = { clientSecret: string; sessionId: string } | { error: string };
 type PortalSessionResult = { url: string } | { error: string };
 
 async function resolveOrCreateCustomer(
@@ -232,6 +232,12 @@ export const createCheckoutSession = createServerFn({ method: "POST" })
         mode: isRecurring ? "subscription" : "payment",
         ui_mode: "embedded_page" as any,
         return_url: data.returnUrl,
+        // Stripe only navigates the top window itself when a payment method
+        // requires an off-site redirect. For card payments it completes inside
+        // the embedded iframe, which left users sitting on the paid checkout
+        // form. With "if_required" we get the onComplete callback and drive the
+        // redirect ourselves (see StripeEmbeddedCheckout).
+        redirect_on_completion: "if_required" as any,
         managed_payments: { enabled: true } as any,
         customer: customerId,
         ...(!isRecurring && { payment_intent_data: { description: productDescription } }),
@@ -239,7 +245,7 @@ export const createCheckoutSession = createServerFn({ method: "POST" })
         ...(isRecurring && { subscription_data: { metadata: sharedMeta } }),
       } as any);
 
-      return { clientSecret: session.client_secret ?? "" };
+      return { clientSecret: session.client_secret ?? "", sessionId: session.id };
     } catch (error) {
       return { error: getStripeErrorMessage(error) };
     }
