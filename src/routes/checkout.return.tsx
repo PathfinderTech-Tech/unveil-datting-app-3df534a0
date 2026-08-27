@@ -38,7 +38,7 @@ function destinationLabel(dest: string): string {
 }
 
 function CheckoutReturn() {
-  const { session_id, product, returnTo } = Route.useSearch() as { session_id?: string; product?: ProductKey; returnTo?: string };
+  const { session_id, product } = Route.useSearch() as { session_id?: string; product?: ProductKey; returnTo?: string };
   const navigate = useNavigate();
   const [showOverlay, setShowOverlay] = useState(false);
   const [overlayDone, setOverlayDone] = useState(false);
