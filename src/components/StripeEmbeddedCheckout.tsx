@@ -11,13 +11,27 @@ interface Props {
   returnUrl?: string;
 }
 
+const SESSION_ID_PLACEHOLDER = "{CHECKOUT_SESSION_ID}";
+
+/** Stripe may receive the placeholder percent-encoded depending on how the URL was built. */
+function substituteCheckoutSessionId(url: string, sessionId: string): string {
+  return url
+    .replaceAll(SESSION_ID_PLACEHOLDER, sessionId)
+    .replaceAll(encodeURIComponent(SESSION_ID_PLACEHOLDER), sessionId);
+}
+
+function defaultReturnUrl(): string {
+  if (typeof window === "undefined") return `/checkout/return?session_id=${SESSION_ID_PLACEHOLDER}`;
+  return `${window.location.origin}/checkout/return?session_id=${SESSION_ID_PLACEHOLDER}`;
+}
+
 export function StripeEmbeddedCheckout({ priceId, quantity, customerEmail, userId: _userId, returnUrl }: Props) {
   // Captured from the created session so we can substitute Stripe's
   // {CHECKOUT_SESSION_ID} placeholder ourselves when we redirect.
   const sessionIdRef = useRef<string | null>(null);
   const redirectedRef = useRef(false);
 
-  const targetUrl = returnUrl || (typeof window !== "undefined" ? window.location.href : "/");
+  const targetUrl = returnUrl || defaultReturnUrl();
 
   const fetchClientSecret = async (): Promise<string> => {
     const result = await createCheckoutSession({
@@ -41,7 +55,7 @@ export function StripeEmbeddedCheckout({ priceId, quantity, customerEmail, userI
   const onComplete = () => {
     if (redirectedRef.current) return;
     redirectedRef.current = true;
-    const dest = targetUrl.replace("{CHECKOUT_SESSION_ID}", sessionIdRef.current ?? "");
+    const dest = substituteCheckoutSessionId(targetUrl, sessionIdRef.current ?? "");
     try {
       window.location.replace(dest);
     } catch {

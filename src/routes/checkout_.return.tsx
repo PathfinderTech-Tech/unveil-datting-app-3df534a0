@@ -37,36 +37,50 @@ function destinationLabel(dest: string): string {
   return "Returning you to where you left off…";
 }
 
+function resolveDestination(product?: ProductKey, returnTo?: string): string {
+  if (returnTo?.startsWith("/")) return returnTo;
+
+  try {
+    const stored = localStorage.getItem("unveil:checkoutReturn");
+    if (stored?.startsWith("/")) return stored;
+  } catch { /* ignore quota / privacy errors */ }
+
+  if (product === "message_pass" || product === "message_pass_2w") return "/messages";
+
+  return "/manage-subscription";
+}
+
 function CheckoutReturn() {
-  const { session_id, product } = Route.useSearch() as { session_id?: string; product?: ProductKey; returnTo?: string };
+  const { session_id, product, returnTo } = Route.useSearch() as {
+    session_id?: string;
+    product?: ProductKey;
+    returnTo?: string;
+  };
   const navigate = useNavigate();
   const [showOverlay, setShowOverlay] = useState(false);
   const [overlayDone, setOverlayDone] = useState(false);
 
-  // After a successful payment the user is always sent to the membership
-  // management page, where entitlements synced by the Stripe webhook show up.
-  const dest = "/manage-subscription";
-
+  const dest = resolveDestination(product, returnTo);
+  const shouldCelebrate = Boolean(product);
 
   // Show premium success overlay on valid purchases.
   useEffect(() => {
-    if (session_id && product) {
-      setShowOverlay(true);
-      toast.success(SUCCESS_BANNER[product]);
-    }
+    if (!shouldCelebrate || !product) return;
+    setShowOverlay(true);
+    toast.success(SUCCESS_BANNER[product]);
     try { localStorage.removeItem("unveil:checkoutReturn"); } catch { /* ignore */ }
-  }, [session_id, product]);
+  }, [shouldCelebrate, product]);
 
   // Hard fallback: regardless of overlay state, redirect after 2.2s.
   // The overlay's onComplete may not fire reliably in throttled tabs or
   // when the user backgrounds the WebView during checkout.
   useEffect(() => {
-    if (!session_id) return;
+    if (!shouldCelebrate) return;
     const hard = setTimeout(() => {
       try { window.location.replace(dest); } catch { window.location.href = dest; }
     }, 2200);
     return () => clearTimeout(hard);
-  }, [session_id, dest]);
+  }, [shouldCelebrate, dest]);
 
   // Redirect after overlay completes (faster path when it does fire).
   useEffect(() => {
@@ -76,7 +90,9 @@ function CheckoutReturn() {
 
   const message = session_id
     ? (product ? SUCCESS_BANNER[product] : "Your purchase is confirmed.")
-    : "Welcome to UNVEIL.";
+    : product
+      ? SUCCESS_BANNER[product]
+      : "Welcome to UNVEIL.";
 
   return (
     <div className="min-h-screen">
